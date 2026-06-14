@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "allowed_roots": [
+    "D:\\file exchange"
+  ],
+  "security": {
+    "allow_move": false,
+    "require_review_for_risk": [
+      "high",
+      "critical"
+    ],
+    "default_output_root": "D:\\file exchange\\classification_results",
+    "default_classified_root": "D:\\file exchange\\classified_output",
+    "vault_root": "D:\\file exchange\\vault"
+  },
+  "classification": {
+    "min_confidence": 0.7,
+    "ocr_engine": "auto",
+    "incremental": true,
+    "sensitive_context_review": true,
+    "sensitive_review_model": "qwen2.5:7b"
+  },
+  "video_analysis": {
+    "mode": "keyframes",
+    "frame_count": 4,
+    "frame_interval_seconds": 30,
+    "audio_max_seconds": 600,
+    "whisper_model": "base",
+    "whisper_language": ""
+  },
+  "watch": {
+    "roots": [],
+    "interval_seconds": 10,
+    "settle_seconds": 8,
+    "action": "plan"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "access_token": ""
+  },
+  "automation": {
+    "scheduler_interval_seconds": 60,
+    "default_index_interval_minutes": 1440,
+    "default_retry_interval_minutes": 120
+  }
+}

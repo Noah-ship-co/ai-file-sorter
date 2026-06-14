@@ -1,0 +1,100 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Virtual environments and local dependency folders
+.venv/
+venv/
+env/
+ENV/
+.conda/
+
+# Build, packaging, and distribution artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+
+# IDE/editor and OS metadata
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment variables, secrets, keys, and certificates
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+secrets.*
+
+# Local application databases, runtime data, and generated settings
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+data/gui_settings.json
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs and runtime output
+logs/
+*.log
+*.pid
+*.tmp
+*.temp
+.cache/
+tmp/
+temp/
+
+# Generated classification/review outputs and local demo artifacts
+review_result_package/
+分类结果/
+具体实现代码/
+$RZ35M8X
+*.zip
+*.vault
+
+# Large/local media and sensitive sample files
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.webp
+*.ico
+
+# Local model, embedding, and vector index artifacts
+models/
+embeddings/
+vector_store/
+faiss_index*/
+*.faiss
+*.index
+
+# Tool-specific caches
+.ipynb_checkpoints/
+.tox/
+.nox/

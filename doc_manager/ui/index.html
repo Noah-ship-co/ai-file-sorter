@@ -1,0 +1,827 @@
+<!doctype html>
+<!-- 本地工作台页面，主要负责展示统计、搜索、计划复核、队列和审计结果。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>本地 AI 文件整理器</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f6fa;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #d7deea;
+      --accent: #0f766e;
+      --accent-2: #1d4ed8;
+      --danger: #b42318;
+      --warn: #a15c07;
+      --soft: #eef4ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 28px;
+      background: #102a43;
+      color: #fff;
+    }
+    h1 { font-size: 21px; margin: 0; font-weight: 650; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .header-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: min(460px, 48vw);
+    }
+    .header-tools input {
+      height: 32px;
+      border-color: rgba(255,255,255,.32);
+      background: rgba(255,255,255,.12);
+      color: #fff;
+    }
+    .header-tools input::placeholder { color: rgba(255,255,255,.72); }
+    .header-tools button { height: 32px; background: #0f766e; border-color: #0f766e; }
+    main {
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr);
+      gap: 16px;
+      padding: 16px 28px 28px;
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .stack { display: grid; gap: 16px; align-content: start; }
+    .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 11px;
+      min-height: 74px;
+    }
+    .metric strong { display: block; font-size: 25px; }
+    .metric span, .muted { color: var(--muted); font-size: 13px; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 0 12px;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .view { display: none; }
+    .view.active { display: grid; gap: 14px; }
+    .toolbar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    input, button {
+      height: 35px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      font: inherit;
+    }
+    input { padding: 0 10px; min-width: 0; background: #fff; }
+    button {
+      padding: 0 12px;
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button.secondary { background: var(--accent-2); border-color: var(--accent-2); }
+    .wide-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .option-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .option-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+    .option-grid input, .option-grid select { width: 100%; height: 35px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; }
+    .check-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+    .check-row label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+    .check-row input { height: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      padding: 8px 7px;
+      vertical-align: top;
+      word-break: break-all;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    pre {
+      margin: 0;
+      max-height: 300px;
+      overflow: auto;
+      white-space: pre-wrap;
+      color: #24364f;
+    }
+    .preview-box {
+      display: grid;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      background: #fbfcff;
+    }
+    .preview-media {
+      width: 100%;
+      min-height: 360px;
+      max-height: 520px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      object-fit: contain;
+      background: #fff;
+    }
+    .bars { display: grid; gap: 8px; }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) 42px;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .bar-track { height: 10px; background: #edf2f7; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent-2); border-radius: 999px; min-width: 2px; }
+    .risk-high, .risk-critical { color: var(--danger); font-weight: 650; }
+    .risk-medium { color: var(--warn); font-weight: 650; }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: #1d4ed8;
+      font-size: 12px;
+    }
+    @media (max-width: 1000px) {
+      header { padding: 16px; align-items: stretch; flex-direction: column; }
+      .header-tools { min-width: 0; width: 100%; }
+      main { grid-template-columns: 1fr; padding: 14px; }
+      .toolbar, .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>本地 AI 文件整理器</h1>
+    <div class="header-tools">
+      <input id="tokenInput" type="password" placeholder="访问令牌">
+      <button id="saveTokenBtn">保存令牌</button>
+      <div id="health" class="muted">连接中...</div>
+    </div>
+  </header>
+  <main>
+    <div class="stack">
+      <section>
+        <h2>运行概览</h2>
+        <div class="stats">
+          <div class="metric"><strong id="docCount">0</strong><span>文件</span></div>
+          <div class="metric"><strong id="reviewCount">0</strong><span>需复核</span></div>
+          <div class="metric"><strong id="cacheCount">0</strong><span>缓存</span></div>
+          <div class="metric"><strong id="riskCount">0</strong><span>高风险</span></div>
+        </div>
+      </section>
+      <section>
+        <h2>类别分布</h2>
+        <div id="categoryBars" class="bars"></div>
+      </section>
+      <section>
+        <h2>反馈偏好</h2>
+        <div class="toolbar">
+          <input id="preferencePath" value="classification_results/preferences_export.json">
+          <button id="exportPrefsBtn">导出</button>
+          <button id="importPrefsBtn" class="secondary">导入</button>
+        </div>
+        <div id="preferenceStatus" class="muted"></div>
+        <table><tbody id="preferenceRows"></tbody></table>
+      </section>
+      <section>
+        <h2>监听事件</h2>
+        <table><tbody id="watchRows"></tbody></table>
+      </section>
+    </div>
+    <div class="stack">
+      <section>
+        <div class="tabs">
+          <button class="tab active" data-view="workbenchView">工作台</button>
+          <button class="tab" data-view="searchView">搜索</button>
+          <button class="tab" data-view="planView">计划</button>
+          <button class="tab" data-view="docsView">文件</button>
+          <button class="tab" data-view="jobsView">任务</button>
+          <button class="tab" data-view="queueView">队列</button>
+          <button class="tab" data-view="diagnosticsView">诊断</button>
+          <button class="tab" data-view="auditView">审计</button>
+        </div>
+        <div id="workbenchView" class="view active">
+          <h2>桌面 GUI 功能区</h2>
+          <div class="option-grid">
+            <label>输入目录<input id="wbInputDir"></label>
+            <label>结果目录<input id="wbOutputDir"></label>
+            <label>分类输出<input id="wbClassifiedDir"></label>
+            <label>数据库<input id="wbDbPath"></label>
+            <label>整理计划<input id="wbPlanPath"></label>
+            <label>索引目录<input id="wbIndexDir"></label>
+            <label>OCR<select id="wbOcr"><option value="auto">auto</option><option value="paddleocr_vl">paddleocr_vl</option><option value="none">none</option></select></label>
+            <label>视频模式<select id="wbVideo"><option value="off">off</option><option value="metadata">metadata</option><option value="keyframes">keyframes</option><option value="full">full</option></select></label>
+            <label>视频强度<select id="wbStrength"><option value="fast">fast</option><option value="balanced">balanced</option><option value="accurate">accurate</option><option value="max">max</option></select></label>
+            <label>最小置信度<input id="wbMinConfidence" type="number" min="0" max="1" step="0.01"></label>
+          </div>
+          <div class="check-row">
+            <label><input id="wbNoLlm" type="checkbox"> 不调用 LLM</label>
+            <label><input id="wbIncremental" type="checkbox" checked> 增量处理</label>
+            <label><input id="wbStaging" type="checkbox" checked> 暂存区</label>
+            <label><input id="wbMove" type="checkbox"> 移动文件</label>
+            <label><input id="wbReports" type="checkbox"> 诊断报告</label>
+            <label><input id="wbArchives" type="checkbox"> 解压压缩包</label>
+          </div>
+          <div class="wide-toolbar">
+            <button data-wb-action="doctor">环境诊断</button><button data-wb-action="scan">扫描分类</button><button data-wb-action="plan">生成整理计划</button><button data-wb-action="apply">应用计划</button><button data-wb-action="index-build">构建索引</button><button data-wb-action="index-status" class="secondary">索引状态</button><button data-wb-action="cache-clear" class="secondary">清除分类缓存</button><button data-wb-action="clear-output-files" class="secondary">清除结果文件</button><button data-wb-action="audit-report" class="secondary">生成审计</button><button data-wb-action="retry-failed" class="secondary">重试失败</button><button data-wb-action="start-ollama" class="secondary">启动 Ollama</button><button data-wb-action="install-dependencies" class="secondary">安装依赖</button>
+          </div>
+          <h2>加密保险箱</h2>
+          <div class="option-grid">
+            <label>源文件/文件夹<input id="vaultSource"></label><label>输出目录<input id="vaultOutput"></label><label>密码<input id="vaultPassword" type="password"></label><label>选项<select id="vaultMode"><option value="vault-encrypt">加密</option><option value="vault-decrypt">解密</option></select></label>
+          </div>
+          <div class="check-row"><label><input id="vaultDelete" type="checkbox"> 加密后删除原文件</label><label><input id="vaultOverwrite" type="checkbox"> 解密覆盖</label><button id="vaultRunBtn">执行保险箱操作</button></div>
+          <pre id="workbenchOutput">等待执行工作台命令...</pre>
+        </div>
+        <div id="searchView" class="view">
+          <div class="toolbar">
+            <input id="query" placeholder="合同、发票、证件、课程截图">
+            <button id="searchBtn">搜索</button>
+            <button id="refreshBtn" class="secondary">刷新</button>
+          </div>
+          <table>
+            <thead><tr><th>文件</th><th>类别</th><th>分数</th><th>片段</th></tr></thead>
+            <tbody id="searchRows"></tbody>
+          </table>
+        </div>
+        <div id="planView" class="view">
+          <div class="toolbar">
+            <input id="planPath" value="classification_results/sort_plan.jsonl">
+            <button id="loadPlanBtn">加载</button>
+            <button id="approveSelectedBtn" class="secondary">确认选中</button>
+            <button id="approveAllBtn" class="secondary">确认全部</button>
+          </div>
+          <div id="planBars" class="bars"></div>
+          <div id="dropTargets" class="bars"></div>
+          <div class="form-grid">
+            <input id="editSource" placeholder="源文件关键字">
+            <input id="editCategory" placeholder="一级分类">
+            <input id="editSubcategory" placeholder="二级分类">
+            <input id="editTarget" placeholder="目标路径">
+            <button id="editPlanBtn">保存</button>
+          </div>
+          <table>
+            <thead><tr><th><input id="selectAllPlan" type="checkbox"></th><th>源文件</th><th>目标</th><th>策略</th><th>风险</th><th>置信度</th><th>操作</th></tr></thead>
+            <tbody id="planRows"></tbody>
+          </table>
+        </div>
+        <div id="docsView" class="view">
+          <table>
+            <thead><tr><th>文件</th><th>分类</th><th>风险</th><th>OCR</th><th>操作</th></tr></thead>
+            <tbody id="documentRows"></tbody>
+          </table>
+        </div>
+        <div id="jobsView" class="view">
+          <table>
+            <thead><tr><th>命令</th><th>状态</th><th>目录</th><th>时间</th></tr></thead>
+            <tbody id="jobRows"></tbody>
+          </table>
+        </div>
+        <div id="queueView" class="view">
+          <div id="schedulerStatus" class="muted"></div>
+          <div class="form-grid">
+            <input id="queueInterval" placeholder="间隔分钟，可空">
+            <input id="queuePriority" placeholder="优先级，默认50">
+            <input id="queueAttempts" placeholder="最大尝试，默认3">
+            <input id="queueDelay" placeholder="失败延迟秒，默认300">
+            <button id="addIndexJobBtn">定时索引</button>
+            <button id="addRetryJobBtn" class="secondary">定时重试</button>
+          </div>
+          <div class="wide-toolbar">
+            <button data-queue-add="scan">定时扫描</button><button data-queue-add="plan">定时计划</button><button data-queue-add="apply-plan">定时应用计划</button><button data-queue-add="publish-staging" class="secondary">定时确认暂存</button><button data-queue-add="cache-clear" class="secondary">定时清缓存</button><button data-queue-add="audit-report" class="secondary">定时审计</button>
+          </div>
+          <table>
+            <thead><tr><th>任务</th><th>状态</th><th>优先级</th><th>尝试</th><th>下次运行</th><th>最近结果</th><th>操作</th></tr></thead>
+            <tbody id="queueRows"></tbody>
+          </table>
+          <table>
+            <thead><tr><th>时间</th><th>任务</th><th>状态</th><th>消息</th></tr></thead>
+            <tbody id="queueHistoryRows"></tbody>
+          </table>
+        </div>
+        <div id="auditView" class="view">
+          <pre id="auditText">暂无审计报告</pre>
+        </div>
+        <div id="diagnosticsView" class="view">
+          <table>
+            <thead><tr><th>项目</th><th>状态</th><th>说明</th></tr></thead>
+            <tbody id="diagnosticRows"></tbody>
+          </table>
+        </div>
+        <div id="previewBox" class="preview-box">
+          <div class="muted">选择文件后显示预览</div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const state = { planItems: [] };
+    let apiToken = localStorage.getItem("aiFileSorterToken") || "";
+
+    function apiUrl(url) {
+      return url;
+    }
+
+    function authHeaders(extraHeaders = {}) {
+      const headers = {...extraHeaders};
+      if (apiToken) headers["x-ai-file-sorter-token"] = apiToken;
+      return headers;
+    }
+
+    async function getJson(url, fallback) {
+      try {
+        const res = await fetch(apiUrl(url), {headers: authHeaders()});
+        if (!res.ok) throw new Error(await res.text());
+        return await res.json();
+      } catch (err) {
+        console.error(err);
+        if (fallback && typeof fallback === "object" && !Array.isArray(fallback)) {
+          return {...fallback, __error: String(err.message || err)};
+        }
+        return fallback;
+      }
+    }
+
+    async function postJson(url, payload, fallback) {
+      try {
+        const headers = authHeaders({"Content-Type": "application/json"});
+        const res = await fetch(apiUrl(url), {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return await res.json();
+      } catch (err) {
+        console.error(err);
+        return fallback;
+      }
+    }
+
+    function riskClass(value) {
+      return `risk-${String(value || "none").toLowerCase()}`;
+    }
+
+    function wbValue(id) { return document.getElementById(id).value.trim(); }
+    function wbChecked(id) { return document.getElementById(id).checked; }
+
+    function workbenchPayload(action) {
+      return {
+        action,
+        input_dir: wbValue("wbInputDir"),
+        output_dir: wbValue("wbOutputDir"),
+        classified_dir: wbValue("wbClassifiedDir"),
+        db_path: wbValue("wbDbPath"),
+        plan_path: wbValue("wbPlanPath"),
+        index_dir: wbValue("wbIndexDir"),
+        ocr_engine: wbValue("wbOcr"),
+        video_analysis: wbValue("wbVideo"),
+        video_strength: wbValue("wbStrength"),
+        min_confidence: Number(wbValue("wbMinConfidence") || 0.7),
+        no_llm: wbChecked("wbNoLlm"),
+        incremental: wbChecked("wbIncremental"),
+        staging: wbChecked("wbStaging"),
+        move: wbChecked("wbMove"),
+        diagnostic_reports: wbChecked("wbReports"),
+        extract_archives: wbChecked("wbArchives")
+      };
+    }
+
+    async function loadWorkbenchDefaults() {
+      const data = await getJson("/api/workbench/defaults", {});
+      const map = {wbInputDir: "input_dir", wbOutputDir: "output_dir", wbClassifiedDir: "classified_dir", wbDbPath: "db_path", wbPlanPath: "plan_path", wbIndexDir: "index_dir", wbOcr: "ocr_engine", wbVideo: "video_analysis", wbStrength: "video_strength", wbMinConfidence: "min_confidence"};
+      Object.entries(map).forEach(([id, key]) => { if (data[key] !== undefined) document.getElementById(id).value = data[key]; });
+    }
+
+    async function runWorkbenchAction(action, extra = {}) {
+      const output = document.getElementById("workbenchOutput");
+      output.textContent = `正在执行：${action} ...`;
+      const result = await postJson("/api/workbench/action", {...workbenchPayload(action), ...extra}, null);
+      if (!result) { output.textContent = `执行失败：${action}`; return; }
+      output.textContent = [
+        `状态：${result.status || "unknown"}`,
+        `命令：${(result.command || []).join(" ")}`,
+        "",
+        "stdout:",
+        result.stdout || "",
+        "",
+        "stderr:",
+        result.stderr || ""
+      ].join("\n");
+      await refresh();
+    }
+
+    async function runVaultAction() {
+      await runWorkbenchAction(wbValue("vaultMode"), {
+        source: wbValue("vaultSource"),
+        output_path: wbValue("vaultOutput"),
+        password: wbValue("vaultPassword"),
+        delete_original: wbChecked("vaultDelete"),
+        overwrite: wbChecked("vaultOverwrite")
+      });
+    }
+
+    function bars(rows, emptyText) {
+      if (!rows || !rows.length) return `<div class="muted">${emptyText}</div>`;
+      const max = Math.max(...rows.map(row => row.count || 0), 1);
+      return rows.slice(0, 10).map(row => `
+        <div class="bar-row">
+          <div title="${row.label}">${String(row.label).slice(0, 8)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(4, (row.count / max) * 100)}%"></div></div>
+          <div>${row.count}</div>
+        </div>
+      `).join("");
+    }
+
+    async function refresh() {
+      const health = await getJson("/api/health", {});
+      document.getElementById("health").textContent = health.status === "ok" ? "本机服务已连接" : "未连接";
+
+      const stats = await getJson("/api/stats", {documents: 0, review_required: 0, cache: {total: 0}, risk: {}, categories: []});
+      document.getElementById("docCount").textContent = stats.documents || 0;
+      document.getElementById("reviewCount").textContent = stats.review_required || 0;
+      document.getElementById("cacheCount").textContent = (stats.cache && stats.cache.total) || 0;
+      document.getElementById("riskCount").textContent = (stats.risk.high || 0) + (stats.risk.critical || 0);
+      document.getElementById("categoryBars").innerHTML = bars((stats.categories || []).map(row => ({label: row.category, count: row.count})), "暂无类别");
+
+      const prefs = await getJson("/api/feedback/preferences", {top_categories: []});
+      document.getElementById("preferenceRows").innerHTML = (prefs.top_categories || []).slice(0, 8).map(row =>
+        `<tr><td>${row.label}</td><td>${row.count}</td></tr>`
+      ).join("") || `<tr><td class="muted">暂无反馈</td><td></td></tr>`;
+
+      const watchEvents = await getJson("/api/watch/events", []);
+      document.getElementById("watchRows").innerHTML = watchEvents.slice(-8).reverse().map(row =>
+        `<tr><td><span class="pill">${row.status}</span><br>${row.path}</td><td>${row.time || ""}</td></tr>`
+      ).join("") || `<tr><td class="muted">暂无事件</td><td></td></tr>`;
+
+      const jobs = await getJson("/api/jobs", []);
+      document.getElementById("jobRows").innerHTML = jobs.slice(0, 20).map(row =>
+        `<tr><td>${row.command}</td><td>${row.status}</td><td>${row.root_path || ""}</td><td>${row.started_at || ""}</td></tr>`
+      ).join("") || `<tr><td class="muted">暂无任务</td><td></td><td></td><td></td></tr>`;
+
+      const queue = await getJson("/api/queue", []);
+      document.getElementById("queueRows").innerHTML = queue.map(row =>
+        `<tr>
+          <td>${row.job_id}<br><span class="muted">${row.action}</span></td>
+          <td>${row.status}</td>
+          <td>${row.priority || 50}</td>
+          <td>${row.attempt_count || 0}/${row.max_attempts || 1}</td>
+          <td>${row.run_at || ""}</td>
+          <td>${row.last_status || ""}<br><span class="muted">${row.last_message || ""}</span><br><span class="muted">${(row.progress && row.progress.message) || ""}</span></td>
+          <td>
+            <button data-queue-action="run-now" data-job-id="${escapeAttr(row.job_id)}">立即</button>
+            <button data-queue-action="${row.status === "paused" ? "resume" : "pause"}" data-job-id="${escapeAttr(row.job_id)}" class="secondary">${row.status === "paused" ? "恢复" : "暂停"}</button>
+            <button data-queue-action="cancel" data-job-id="${escapeAttr(row.job_id)}" class="secondary">取消</button>
+            <button data-queue-action="delete" data-job-id="${escapeAttr(row.job_id)}" class="secondary">删除</button>
+          </td>
+        </tr>`
+      ).join("") || `<tr><td class="muted">暂无队列任务</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+      document.querySelectorAll("[data-queue-action]").forEach(button => {
+        button.addEventListener("click", async () => {
+          await updateQueueJob(button.dataset.jobId, button.dataset.queueAction);
+        });
+      });
+
+      const queueHistory = await getJson("/api/queue/history", []);
+      document.getElementById("queueHistoryRows").innerHTML = queueHistory.slice(-12).reverse().map(row =>
+        `<tr><td>${row.time || ""}</td><td>${row.job_id || ""}<br><span class="muted">${row.action || ""}</span></td><td>${row.status || ""}<br><span class="muted">${row.attempt_count || 0}/${row.max_attempts || 1}</span></td><td>${row.message || ""}</td></tr>`
+      ).join("") || `<tr><td class="muted">暂无队列历史</td><td></td><td></td><td></td></tr>`;
+
+      const scheduler = await getJson("/api/queue/scheduler", {lock: {}, heartbeat: {}});
+      const heartbeat = scheduler.heartbeat || {};
+      const lock = scheduler.lock || {};
+      document.getElementById("schedulerStatus").textContent = heartbeat.heartbeat_at
+        ? `调度器：${heartbeat.status || "unknown"} | pid=${heartbeat.pid || lock.pid || ""} | 心跳=${heartbeat.heartbeat_at}`
+        : "调度器：暂无心跳";
+
+      const docs = await getJson("/api/documents", []);
+      document.getElementById("documentRows").innerHTML = docs.map(row =>
+        `<tr><td>${row.file_name}<br><span class="muted">${row.file_path}</span></td><td>${row.category || "未分类"} / ${row.subcategory || ""}</td><td class="${riskClass(row.risk_level)}">${row.risk_level || "none"}</td><td>${row.ocr_status || ""}</td><td><button data-preview-path="${escapeAttr(row.file_path || "")}">预览</button></td></tr>`
+      ).join("") || `<tr><td class="muted">暂无文件</td><td></td><td></td><td></td><td></td></tr>`;
+      bindPreviewButtons();
+
+      const audit = await getJson("/api/audit/latest", {exists: false, content: ""});
+      document.getElementById("auditText").textContent = audit.exists ? audit.content : "暂无审计报告";
+
+      const diagnostics = await getJson("/api/diagnostics", {checks: []});
+      document.getElementById("diagnosticRows").innerHTML = (diagnostics.checks || []).map(row =>
+        `<tr><td>${row.name || ""}<br><span class="muted">${row.group || ""}</span></td><td><span class="pill">${row.status || ""}</span></td><td>${row.message || ""}</td></tr>`
+      ).join("") || `<tr><td class="muted">暂无诊断结果</td><td></td><td></td></tr>`;
+    }
+
+    async function doSearch() {
+      const q = document.getElementById("query").value.trim();
+      if (!q) return;
+      const rows = await getJson(`/api/search?q=${encodeURIComponent(q)}`, []);
+      document.getElementById("searchRows").innerHTML = rows.map(row =>
+        `<tr><td>${row.file_name}<br><span class="muted">${row.file_path}</span></td><td>${row.category || "未分类"}</td><td>${Number(row.semantic_score || 0).toFixed(4)}</td><td>${String(row.content || "").slice(0, 150)}</td></tr>`
+      ).join("") || `<tr><td class="muted">没有结果</td><td></td><td></td><td></td></tr>`;
+    }
+
+    async function loadPlan() {
+      const path = document.getElementById("planPath").value.trim() || "classification_results/sort_plan.jsonl";
+      const plan = await getJson(`/api/plan?path=${encodeURIComponent(path)}`, {items: [], stats: {}});
+      state.planItems = plan.items || [];
+      document.getElementById("planBars").innerHTML = bars((plan.stats && plan.stats.policies) || [], "暂无计划");
+      renderDropTargets((plan.stats && plan.stats.categories) || []);
+      document.getElementById("planRows").innerHTML = state.planItems.map(item =>
+        `<tr draggable="true" data-source="${escapeAttr(item.source_path || "")}"><td><input class="plan-select" type="checkbox" data-source="${escapeAttr(item.source_path || "")}"></td><td>${item.source_path || ""}</td><td>${item.target_path || ""}</td><td>${item.target_policy || "normal"}</td><td class="${riskClass(item.risk_level)}">${item.risk_level || "none"}</td><td>${Number(item.confidence || 0).toFixed(2)}</td><td><button data-preview-path="${escapeAttr(item.source_path || "")}">预览</button></td></tr>`
+      ).join("") || `<tr><td class="muted">暂无计划</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+      document.querySelectorAll("#planRows tr[draggable='true']").forEach(row => {
+        row.addEventListener("dragstart", event => {
+          event.dataTransfer.setData("text/plain", row.dataset.source || "");
+        });
+      });
+      document.getElementById("selectAllPlan").checked = false;
+      bindPreviewButtons();
+    }
+
+    function renderDropTargets(categories) {
+      const rows = categories && categories.length ? categories.slice(0, 12) : [
+        {label: "学习资料", count: 0},
+        {label: "财务票据", count: 0},
+        {label: "合同协议", count: 0},
+        {label: "个人证件", count: 0}
+      ];
+      document.getElementById("dropTargets").innerHTML = rows.map(row =>
+        `<div class="bar-row drop-target" data-category="${escapeAttr(row.label)}" title="拖拽计划行到这里修改目标类别">
+          <div>${String(row.label).slice(0, 8)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+          <div>${row.count}</div>
+        </div>`
+      ).join("");
+      document.querySelectorAll(".drop-target").forEach(target => {
+        target.addEventListener("dragover", event => event.preventDefault());
+        target.addEventListener("drop", async event => {
+          event.preventDefault();
+          const source = event.dataTransfer.getData("text/plain");
+          const category = target.dataset.category;
+          if (!source || !category) return;
+          const selected = selectedPlanSources();
+          await postJson("/api/plan/drop", {
+            plan_path: document.getElementById("planPath").value.trim(),
+            source: selected.length ? null : source,
+            sources: selected.length ? selected : null,
+            category,
+            subcategory: "待确认"
+          }, {});
+          await loadPlan();
+        });
+      });
+    }
+
+    async function editPlan() {
+      const payload = {
+        plan_path: document.getElementById("planPath").value.trim(),
+        source: document.getElementById("editSource").value.trim(),
+        category: document.getElementById("editCategory").value.trim() || null,
+        subcategory: document.getElementById("editSubcategory").value.trim() || null,
+        target_path: document.getElementById("editTarget").value.trim() || null
+      };
+      if (!payload.plan_path || !payload.source) return;
+      await postJson("/api/plan/edit", payload, {});
+      await loadPlan();
+      await refresh();
+    }
+
+    async function approveAll() {
+      const planPath = document.getElementById("planPath").value.trim();
+      if (!planPath) return;
+      await postJson("/api/plan/approve-batch", {plan_path: planPath}, {});
+      await loadPlan();
+      await refresh();
+    }
+
+    async function approveSelected() {
+      const planPath = document.getElementById("planPath").value.trim();
+      const sources = selectedPlanSources();
+      if (!planPath || !sources.length) return;
+      await postJson("/api/plan/approve-batch", {plan_path: planPath, sources}, {});
+      await loadPlan();
+      await refresh();
+    }
+
+    function selectedPlanSources() {
+      return Array.from(document.querySelectorAll(".plan-select:checked"))
+        .map(item => item.dataset.source)
+        .filter(Boolean);
+    }
+
+    async function addQueueJob(action) {
+      const raw = document.getElementById("queueInterval").value.trim();
+      const priority = document.getElementById("queuePriority").value.trim();
+      const attempts = document.getElementById("queueAttempts").value.trim();
+      const delay = document.getElementById("queueDelay").value.trim();
+      const payload = {action};
+      if (raw) payload.interval_minutes = Number(raw);
+      if (priority) payload.priority = Number(priority);
+      if (attempts) payload.max_attempts = Number(attempts);
+      if (delay) payload.retry_delay_seconds = Number(delay);
+      await postJson("/api/queue", payload, {});
+      await refresh();
+    }
+
+    async function updateQueueJob(jobId, action) {
+      if (!jobId || !action) return;
+      await postJson(`/api/queue/${encodeURIComponent(jobId)}`, {action}, {});
+      await refresh();
+    }
+
+    async function transferPreferences(action) {
+      const path = document.getElementById("preferencePath").value.trim();
+      const endpoint = action === "export" ? "/api/feedback/export" : "/api/feedback/import";
+      const result = await postJson(endpoint, {path}, null);
+      const status = document.getElementById("preferenceStatus");
+      if (!result) {
+        status.textContent = action === "export" ? "导出失败" : "导入失败";
+        return;
+      }
+      status.textContent = action === "export"
+        ? `已导出 ${result.feedback_count || 0} 条`
+        : `已导入 ${result.imported || 0} 条，跳过 ${result.skipped || 0} 条`;
+      await refresh();
+    }
+
+    async function previewFile(path) {
+      if (!path) return;
+      const box = document.getElementById("previewBox");
+      revokePreviewObjectUrl();
+      box.innerHTML = `<div class="muted">正在读取预览...</div><div>${escapeHtml(path)}</div>`;
+      box.scrollIntoView({behavior: "smooth", block: "nearest"});
+      const data = await getJson(`/api/preview?path=${encodeURIComponent(path)}`, {__error: "预览请求失败"});
+      if (!data || data.__error) {
+        box.innerHTML = `
+          <div class="risk-critical"><strong>预览失败</strong></div>
+          <pre>${escapeHtml(previewErrorText(data && data.__error, path))}</pre>
+        `;
+        return;
+      }
+      const title = `<strong>${escapeHtml(data.name || "")}</strong><span class="muted">${escapeHtml(data.path || "")}</span>`;
+      if (["image", "video", "pdf"].includes(data.preview_type)) {
+        try {
+          const objectUrl = await fetchPreviewObjectUrl(data.file_url);
+          state.previewObjectUrl = objectUrl;
+          if (data.preview_type === "image") {
+            box.innerHTML = `${title}<img class="preview-media" src="${objectUrl}" alt="">`;
+          } else if (data.preview_type === "video") {
+            box.innerHTML = `${title}<video class="preview-media" src="${objectUrl}" controls></video><pre>${escapeHtml(data.content || "")}</pre>`;
+          } else {
+            box.innerHTML = `${title}<iframe class="preview-media" src="${objectUrl}"></iframe>`;
+          }
+        } catch (err) {
+          box.innerHTML = `
+            <div class="risk-critical"><strong>预览失败</strong></div>
+            <pre>${escapeHtml(previewErrorText(err && err.message, path))}</pre>
+          `;
+        }
+      } else {
+        box.innerHTML = `${title}<pre>${escapeHtml(data.content || "")}</pre>`;
+      }
+    }
+
+    async function fetchPreviewObjectUrl(fileUrl) {
+      const res = await fetch(apiUrl(fileUrl), {headers: authHeaders()});
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      return URL.createObjectURL(blob);
+    }
+
+    function revokePreviewObjectUrl() {
+      if (state.previewObjectUrl) {
+        URL.revokeObjectURL(state.previewObjectUrl);
+        state.previewObjectUrl = null;
+      }
+    }
+
+    function bindPreviewButtons() {
+      document.querySelectorAll("[data-preview-path]").forEach(button => {
+        button.addEventListener("click", () => previewFile(button.dataset.previewPath));
+      });
+    }
+
+    function previewErrorText(error, path) {
+      const text = String(error || "未知错误");
+      if (text.includes("不在允许根目录")) {
+        return [
+          "文件预览被路径白名单拦截。",
+          "",
+          `当前文件：${path}`,
+          "",
+          "处理办法：",
+          "1. 如果这是要管理的真实目录，请在策略里把它加入 allowed_roots。",
+          "2. 如果只是临时测试文件，可以把文件复制到 D:\\file exchange 下再扫描。",
+          "",
+          "命令示例：",
+          `python doc_manager\\main.py policy add-root --root "${parentPath(path)}"`,
+          "",
+          "原始错误：",
+          text
+        ].join("\n");
+      }
+      if (text.includes("FileNotFoundError") || text.includes("不存在")) {
+        return `文件不存在或已被移动：\n${path}\n\n${text}`;
+      }
+      return `${text}\n\n文件：${path}`;
+    }
+
+    function parentPath(path) {
+      const normalized = String(path || "");
+      const index = Math.max(normalized.lastIndexOf("\\"), normalized.lastIndexOf("/"));
+      return index > 0 ? normalized.slice(0, index) : normalized;
+    }
+
+    function escapeAttr(value) {
+      return String(value).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
+        document.querySelectorAll(".view").forEach(item => item.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(tab.dataset.view).classList.add("active");
+      });
+    });
+    document.querySelectorAll("[data-wb-action]").forEach(button => {
+      button.addEventListener("click", () => runWorkbenchAction(button.dataset.wbAction));
+    });
+    document.getElementById("vaultRunBtn").addEventListener("click", runVaultAction);
+    document.getElementById("searchBtn").addEventListener("click", doSearch);
+    document.getElementById("refreshBtn").addEventListener("click", refresh);
+    document.getElementById("loadPlanBtn").addEventListener("click", loadPlan);
+    document.getElementById("editPlanBtn").addEventListener("click", editPlan);
+    document.getElementById("approveAllBtn").addEventListener("click", approveAll);
+    document.getElementById("approveSelectedBtn").addEventListener("click", approveSelected);
+    document.getElementById("selectAllPlan").addEventListener("change", event => {
+      document.querySelectorAll(".plan-select").forEach(item => {
+        item.checked = event.target.checked;
+      });
+    });
+    document.getElementById("addIndexJobBtn").addEventListener("click", () => addQueueJob("index-build"));
+    document.getElementById("addRetryJobBtn").addEventListener("click", () => addQueueJob("retry-failed"));
+    document.querySelectorAll("[data-queue-add]").forEach(button => {
+      button.addEventListener("click", () => addQueueJob(button.dataset.queueAdd));
+    });
+    document.getElementById("exportPrefsBtn").addEventListener("click", () => transferPreferences("export"));
+    document.getElementById("importPrefsBtn").addEventListener("click", () => transferPreferences("import"));
+    document.getElementById("tokenInput").value = apiToken;
+    document.getElementById("saveTokenBtn").addEventListener("click", async () => {
+      apiToken = document.getElementById("tokenInput").value.trim();
+      if (apiToken) {
+        localStorage.setItem("aiFileSorterToken", apiToken);
+      } else {
+        localStorage.removeItem("aiFileSorterToken");
+      }
+      await refresh();
+      await loadPlan();
+    });
+    document.getElementById("query").addEventListener("keydown", event => {
+      if (event.key === "Enter") doSearch();
+    });
+    loadWorkbenchDefaults();
+    refresh();
+    loadPlan();
+    setInterval(refresh, 30000);
+  </script>
+</body>
+</html>

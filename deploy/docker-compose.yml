@@ -1,0 +1,16 @@
+# 这是给 NAS 或局域网部署参考用的 Compose 文件，Ollama 仍然走宿主机本地服务。
+services:
+  ai-file-sorter:
+    image: python:3.13-slim
+    working_dir: /app
+    command: >
+      sh -c "pip install fastapi uvicorn cryptography openpyxl &&
+             python doc_manager/main.py --db /data/docs.db serve --host 0.0.0.0 --port 8765"
+    ports:
+      - "8765:8765"
+    volumes:
+      - ../:/app
+      - ./data:/data
+      - ./watched:/watched
+    environment:
+      - OLLAMA_HOST=http://host.docker.internal:11434
